@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "redrsi-rl"
+version = "1.0.0"
+description = "RedRSI-RL: Self-Evolving Multi-Agent Recursive Self-Improvement for Post-Training & RL Infrastructure"
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+redrsi-rl = "core.redrsi_cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["core*", "codex_api*", "evaluation*", "webui*"]

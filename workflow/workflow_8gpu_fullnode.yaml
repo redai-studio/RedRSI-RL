@@ -1,0 +1,84 @@
+name: redrsi_8gpu_fullnode
+version: 1
+description: "RedRSI-RL 8-GPU full-node DAG: parallel CPU exploration + serialized 8-GPU probes + MVCC merge + full verify + workflow evolution"
+nodes:
+  - id: plan_root
+    type: plan
+    role: "Lead Systems Architect"
+    depends_on: []
+    resources:
+      cpus: 4
+      gpus: 0
+      budget_s: 180
+      scope_globs: ["**"]
+
+  - id: explore_0
+    type: explore
+    role: "Parallel Explorer 0 (Rollout / Scheduling)"
+    depends_on: ["plan_root"]
+    resources:
+      cpus: 4
+      gpus: 0
+      budget_s: 480
+      scope_globs: ["relax/engine/**", "relax/backends/sglang/**", "examples/**"]
+
+  - id: explore_1
+    type: explore
+    role: "Parallel Explorer 1 (Megatron / Kernels / Training)"
+    depends_on: ["plan_root"]
+    resources:
+      cpus: 4
+      gpus: 0
+      budget_s: 480
+      scope_globs: ["relax/backends/megatron/**", "relax/utils/**", "relax/models/**", "tests/**"]
+
+  - id: probe_0
+    type: probe
+    role: "8-GPU Full-Node Probe 0"
+    depends_on: ["explore_0"]
+    resources:
+      cpus: 8
+      gpus: 8
+      affinity: "full_node"
+      budget_s: 1200
+      rung: "probe"
+
+  - id: probe_1
+    type: probe
+    role: "8-GPU Full-Node Probe 1"
+    depends_on: ["explore_1"]
+    resources:
+      cpus: 8
+      gpus: 8
+      affinity: "full_node"
+      budget_s: 1200
+      rung: "probe"
+
+  - id: merge_mvcc
+    type: merge
+    role: "WorktreeMVCC 3-Way Branch Merger"
+    depends_on: ["probe_0", "probe_1"]
+    resources:
+      cpus: 4
+      gpus: 0
+      budget_s: 60
+
+  - id: verify_full
+    type: verify
+    role: "8-GPU Full-Node Verification & Autotune"
+    depends_on: ["merge_mvcc"]
+    resources:
+      cpus: 8
+      gpus: 8
+      affinity: "full_node"
+      budget_s: 1200
+      rung: "full"
+
+  - id: evolve_dag
+    type: evolve
+    role: "Self-Evolving Workflow Optimizer"
+    depends_on: ["verify_full"]
+    resources:
+      cpus: 2
+      gpus: 0
+      budget_s: 60

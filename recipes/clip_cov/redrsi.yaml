@@ -1,0 +1,25 @@
+# RedRSI-RL Recipe: Clip-Cov Covariance-Regularized RL 0->1 Algorithm Implementation & Optimization
+# Launched via --goal (no manual gate; Agent builds fail-fast impl -> opt gate chain).
+# Launch: ./redrsi-rl up recipes/clip_cov/redrsi.yaml
+name: clip_cov
+repo: ./Relax
+task_type: rl
+steps: 0
+hardware:
+  gpus: "0,1,2,3,4,5,6,7"
+agent:
+  backend: codex
+  model: gpt-5.4
+goal: |
+  Implement Clip-Cov (covariance-clipped policy optimization objective with selective token
+  covariance masking and numerical stability guards) in Relax, verify unit-test numerical
+  correctness and real RL training loss/reward progression, then optimize actor loss kernel
+  and end-to-end RL throughput.
+eval:
+  rule: "实现时要求 Clip-Cov 数值单测全通过且真实 RL 训练跑通无 NaN；优化时要求与基线曲线一致并最大化 perf/tokens_per_s"
+watch:
+  - reward/mean
+  - train/loss
+  - train/kl
+  - perf/tokens_per_s
+  - perf/step_time_s

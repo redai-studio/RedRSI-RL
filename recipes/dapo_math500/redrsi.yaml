@@ -1,0 +1,26 @@
+# RedRSI-RL Recipe: DAPO-Math-500 End-to-End RL Throughput Optimization
+# Launch: ./redrsi-rl up recipes/dapo_math500/redrsi.yaml
+name: dapo_math500
+repo: ./Relax
+task_type: rl
+steps: 0
+hardware:
+  gpus: "0,1,2,3,4,5,6,7"
+agent:
+  backend: codex
+  model: gpt-5.4
+goal: |
+  Maximize end-to-end DAPO-Math-500 RL training throughput (rollout + refit + actor update)
+  in Relax while preserving reward/loss/KL parity against baseline. Focus on SGLang rollout
+  concurrency, Megatron actor micro-batch / fused kernels, online autotune knobs, and
+  eliminating host synchronization bubbles.
+eval:
+  cmd: "${REDRSI_DAPO_CMD:-bash examples/dapo/run_dapo_math500.sh}"
+  rule: "优化时要求 reward/mean 与 train/loss 和基线曲线一致且无 NaN，最大化 perf/tokens_per_s"
+watch:
+  - reward/mean
+  - train/loss
+  - train/kl
+  - perf/tokens_per_s
+  - perf/step_time_s
+  - perf/mfu

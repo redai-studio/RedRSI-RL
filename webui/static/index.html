@@ -1,0 +1,1616 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RedRSI-RL 实验控制台</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-secondary: #475569;
+      --muted: #64748b;
+      --blue: #2563eb;
+      --blue-bg: #eff6ff;
+      --blue-border: #93c5fd;
+      --green: #059669;
+      --green-bg: #ecfdf5;
+      --green-border: #6ee7b7;
+      --red: #dc2626;
+      --red-bg: #fef2f2;
+      --red-border: #fca5a5;
+      --amber: #d97706;
+      --amber-bg: #fffbeb;
+      --amber-border: #fcd34d;
+      --slate-bg: #f1f5f9;
+      --radius: 10px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Inter", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .page-shell {
+      max-width: 1460px;
+      margin: 0 auto;
+      padding: 20px 28px 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Breadcrumb & Header */
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .breadcrumb {
+      font-size: 12.5px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .run-switcher {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 4px 10px;
+      font-size: 12.5px;
+      max-width: 380px;
+      cursor: pointer;
+    }
+    .campaign-title {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin: 4px 0 4px;
+      color: var(--text);
+    }
+    .campaign-desc {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      margin: 0;
+      max-width: 980px;
+      line-height: 1.55;
+    }
+    .meta-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .meta-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--muted);
+      flex-wrap: wrap;
+    }
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .live-pill.running { background: var(--green-bg); color: var(--green); border: 1px solid var(--green-border); }
+    .live-pill.completed { background: var(--blue-bg); color: var(--blue); border: 1px solid var(--blue-border); }
+    .live-pill.paused { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber-border); }
+    .live-pill.failed, .live-pill.stopped { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border); }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; display: inline-block; }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-secondary);
+      padding: 5px 11px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    .btn:hover { background: var(--slate-bg); border-color: var(--border-strong); color: var(--text); }
+    .btn-primary { background: var(--blue); border-color: var(--blue); color: #ffffff; }
+    .btn-primary:hover { background: #1d4ed8; color: #ffffff; }
+    .btn-danger { color: var(--red); border-color: var(--red-border); background: var(--red-bg); }
+    .btn-warn { color: var(--amber); border-color: var(--amber-border); background: var(--amber-bg); }
+    .btn-success { color: var(--green); border-color: var(--green-border); background: var(--green-bg); }
+
+    /* 8-Column KPI Strip */
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+    }
+    @media (max-width: 1100px) {
+      .kpi-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+    .kpi-cell {
+      padding: 13px 15px;
+      border-right: 1px solid var(--border);
+      min-width: 0;
+    }
+    .kpi-cell:last-child { border-right: none; }
+    .kpi-label { font-size: 11.5px; color: var(--muted); margin-bottom: 6px; }
+    .kpi-value {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .status-chip.running { background: var(--blue-bg); color: var(--blue); border: 1px solid var(--blue-border); }
+    .status-chip.completed { background: var(--green-bg); color: var(--green); border: 1px solid var(--green-border); }
+    .status-chip.paused { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber-border); }
+    .status-chip.failed, .status-chip.stopped { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border); }
+
+    /* Horizontal Round Stepper Strip */
+    .round-rail {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      overflow-x: auto;
+      padding: 4px 2px 8px;
+    }
+    .round-card {
+      flex: 0 0 250px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 11px 14px;
+      cursor: pointer;
+      transition: border-color 0.15s, box-shadow 0.15s;
+      box-shadow: var(--shadow-sm);
+    }
+    .round-card:hover { border-color: var(--border-strong); }
+    .round-card.active {
+      border: 1.5px solid var(--blue);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.10);
+    }
+    .round-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .round-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .round-pill.ok { background: var(--green-bg); color: var(--green); }
+    .round-pill.running { background: var(--blue-bg); color: var(--blue); }
+    .round-pill.fail { background: var(--slate-bg); color: var(--muted); }
+    .round-wf { font-size: 12px; font-weight: 700; color: var(--text); }
+    .round-stats { font-size: 11.5px; color: var(--muted); margin-bottom: 4px; }
+    .round-dir {
+      font-size: 11px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 6px;
+    }
+    .round-foot {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .round-foot span:last-child { font-weight: 400; color: var(--muted); }
+    .round-arrow {
+      flex: 0 0 auto;
+      text-align: center;
+      font-size: 10.5px;
+      color: var(--muted);
+      padding: 0 2px;
+      line-height: 1.3;
+    }
+    .round-arrow strong { color: var(--blue); display: block; font-size: 11px; }
+
+    /* Main Tabbed Panel */
+    .tab-shell {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+    }
+    .tab-bar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 0 18px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      overflow-x: auto;
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 13px 14px;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      white-space: nowrap;
+      transition: color 0.12s, border-color 0.12s;
+    }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active {
+      color: var(--text);
+      font-weight: 600;
+      border-bottom-color: var(--blue);
+    }
+    .tab-pane {
+      display: none;
+      padding: 16px 20px 22px;
+    }
+    .tab-pane.active { display: block; }
+
+    /* Workflow Canvas */
+    .canvas-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 10px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+    .canvas-legend {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 14px;
+      flex-wrap: wrap;
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+    .leg-item { display: inline-flex; align-items: center; gap: 5px; }
+    .leg-box { width: 10px; height: 10px; border-radius: 3px; display: inline-block; border: 1px solid; }
+    .canvas-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background-color: #fbfdff;
+      background-image: radial-gradient(#e2e8f0 1px, transparent 1px);
+      background-size: 18px 18px;
+      min-height: 360px;
+    }
+
+    /* Sub-cards inside tabs */
+    .section-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 15px 18px;
+      margin-bottom: 14px;
+      min-width: 0;
+    }
+    .section-card:last-child { margin-bottom: 0; }
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 14px;
+    }
+    @media (max-width: 1024px) {
+      .grid-2 { grid-template-columns: minmax(0, 1fr); }
+    }
+    pre {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11.5px;
+      color: #1e293b;
+      overflow-x: auto;
+      max-height: 360px;
+      margin: 0;
+      white-space: pre;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td {
+      text-align: left;
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    th { font-size: 11px; text-transform: uppercase; color: var(--muted); font-weight: 600; background: #f8fafc; }
+    .input-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .text-input {
+      flex: 1;
+      min-width: 240px;
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      padding: 7px 12px;
+      font-size: 12.5px;
+      color: var(--text);
+      background: var(--surface);
+    }
+    .pill-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      border: 1px solid var(--border);
+      background: var(--slate-bg);
+      color: var(--text-secondary);
+    }
+    .curve-tab {
+      border: 1px solid var(--border);
+      background: var(--slate-bg);
+      color: var(--text-secondary);
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .curve-tab.active {
+      background: var(--blue-bg);
+      border-color: var(--blue-border);
+      color: var(--blue);
+      font-weight: 600;
+    }
+    .curve-tab.delta-on {
+      background: var(--amber-bg);
+      border-color: var(--amber-border);
+      color: var(--amber);
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="page-shell">
+    <!-- Header -->
+    <div>
+      <div class="header-top">
+        <div class="breadcrumb">
+          <span>总览 / 实验</span>
+          <select id="runSelect" class="run-switcher" onchange="selectRun(this.value)"></select>
+        </div>
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+          <button class="btn" onclick="toggleQuickDirect()">下发指令…</button>
+          <button class="btn btn-warn" onclick="sendControl('pause')">暂停</button>
+          <button class="btn btn-success" onclick="sendControl('resume')">恢复</button>
+          <button class="btn btn-danger" onclick="sendControl('stop')">停止</button>
+          <button class="btn" onclick="refreshAll()">刷新快照</button>
+        </div>
+      </div>
+
+      <div id="quickDirectBar" style="display:none; margin:8px 0 10px; padding:10px 12px; background:#ffffff; border:1px solid var(--blue-border); border-radius:9px;">
+        <div style="display:flex; gap:8px; align-items:center;">
+          <input type="text" id="quickDirectInput" class="text-input" placeholder="输入人工引导指令（下一轮自动注入 Agent）..." />
+          <button class="btn btn-primary" onclick="sendQuickDirect()">发送指令</button>
+          <button class="btn" onclick="toggleQuickDirect(false)">关闭</button>
+        </div>
+      </div>
+
+      <h1 class="campaign-title" id="campaignTitle">正在加载实验...</h1>
+      <p class="campaign-desc" id="campaignDesc">等待连接到 RedRSI-RL 后端遥测数据...</p>
+
+      <div class="meta-strip">
+        <div class="meta-left">
+          <span class="live-pill completed" id="livePill"><span class="dot"></span><span id="livePillText">实时</span></span>
+          <span id="metaHost">—</span>
+          <span id="metaUpdated">—</span>
+        </div>
+        <div id="relaxModeBadge" class="pill-tag">OFFLINE: Process Eval Mode</div>
+      </div>
+    </div>
+
+    <!-- 8-Column KPI Strip -->
+    <div class="kpi-strip">
+      <div class="kpi-cell">
+        <div class="kpi-label">状态</div>
+        <div class="kpi-value"><span class="status-chip completed" id="kpiStatusChip"><span class="dot"></span><span id="kpiStatusText">—</span></span></div>
+        <div class="kpi-sub" id="kpiStatusSub">控制器状态</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">轮次</div>
+        <div class="kpi-value" id="kpiRounds">0</div>
+        <div class="kpi-sub" id="kpiRoundsSub">共 0 轮</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">当前 workflow</div>
+        <div class="kpi-value" id="kpiWorkflow">W1</div>
+        <div class="kpi-sub" id="kpiWorkflowSub">共 1 个版本</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label" id="kpiBestLabel">实现进度 / 加速比</div>
+        <div class="kpi-value" id="kpiBestSpeedup">无此数据</div>
+        <div class="kpi-sub" id="kpiBestSub">等待训练上报</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">当前候选</div>
+        <div class="kpi-value" id="kpiCommit">—</div>
+        <div class="kpi-sub" id="kpiCommitSub">base commit</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">有效训练</div>
+        <div class="kpi-value" id="kpiValidExps">0</div>
+        <div class="kpi-sub" id="kpiValidSub">新候选真实训练</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">Tokens</div>
+        <div class="kpi-value" id="kpiTokens">0</div>
+        <div class="kpi-sub" id="kpiTokensSub">agent 实际用量</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">GPU/NPU 时长</div>
+        <div class="kpi-value" id="kpiGpuHours">0.00h</div>
+        <div class="kpi-sub" id="kpiGpuSub">0 卡/次</div>
+      </div>
+    </div>
+
+    <!-- Horizontal Round Stepper Strip -->
+    <div class="round-rail" id="roundRail"></div>
+
+    <!-- Main 7-Tab Container -->
+    <div class="tab-shell">
+      <div class="tab-bar">
+        <button class="tab-btn active" data-tab="canvas" onclick="switchTab('canvas', this)">工作流画布</button>
+        <button class="tab-btn" data-tab="timeline" onclick="switchTab('timeline', this)">时间线</button>
+        <button class="tab-btn" data-tab="agents" onclick="switchTab('agents', this)">Agent 与提案</button>
+        <button class="tab-btn" data-tab="metrics" onclick="switchTab('metrics', this)">指标</button>
+        <button class="tab-btn" data-tab="workflow" onclick="switchTab('workflow', this)">Workflow 演进</button>
+        <button class="tab-btn" data-tab="autotune" onclick="switchTab('autotune', this)">训练内调优</button>
+        <button class="tab-btn" data-tab="memory" onclick="switchTab('memory', this)">记忆库</button>
+        <button class="tab-btn" data-tab="events" onclick="switchTab('events', this)">事件日志</button>
+      </div>
+
+      <!-- Tab 1: 工作流画布 (Parallel Lanes + ComfyUI-Style Node Inspector) -->
+      <div class="tab-pane active" id="tab-canvas">
+        <div class="canvas-toolbar">
+          <div><strong id="canvasWfBadge">W1</strong> <span id="canvasWfSummary">点击画布任意节点可查看 Agent 执行详情、改动 Diff 与记忆查询记录。</span></div>
+          <div style="display:flex; gap:6px;">
+            <button class="btn" onclick="setCanvasExpanded(true)">全部展开</button>
+            <button class="btn" onclick="setCanvasExpanded(false)">折叠子图</button>
+          </div>
+        </div>
+        <div class="canvas-legend">
+          <span class="leg-item"><span class="leg-box" style="background:var(--green-bg); border-color:var(--green-border);"></span>成功</span>
+          <span class="leg-item"><span class="leg-box" style="background:var(--blue-bg); border-color:var(--blue-border);"></span>进行中</span>
+          <span class="leg-item"><span class="leg-box" style="background:var(--red-bg); border-color:var(--red-border);"></span>失败</span>
+          <span class="leg-item"><span class="leg-box" style="background:#f8fafc; border-color:#cbd5e1;"></span>跳过</span>
+          <span class="leg-item"><span class="leg-box" style="background:#ffffff; border-color:#e2e8f0;"></span>未执行</span>
+          <span style="color:#94a3b8;">A agent · T 内置 · S 训练/门控 · M 记忆检索 · 点击节点展开详情</span>
+        </div>
+        <div style="display:flex; gap:14px; align-items:flex-start;">
+          <div class="canvas-wrap" id="workflowCanvasSvg" style="flex:1; min-width:0;"></div>
+          <div id="nodeInspectorDrawer" style="display:none; width:360px; flex-shrink:0; background:#ffffff; border:1px solid var(--border); border-radius:10px; padding:14px; max-height:540px; overflow-y:auto;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; border-bottom:1px solid var(--border-soft); padding-bottom:8px;">
+              <strong id="inspectorTitle" style="font-size:13.5px;">节点详情</strong>
+              <button class="btn" style="padding:3px 8px; font-size:11px;" onclick="closeNodeInspector()">关闭</button>
+            </div>
+            <div id="inspectorBody" style="font-size:12px; color:var(--text-secondary);"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 2: 时间线 -->
+      <div class="tab-pane" id="tab-timeline">
+        <div class="section-card">
+          <div class="section-head">
+            <span>多智能体执行 DAG &amp; 2D Buddy GPU/NPU 切分甘特时间线</span>
+            <div>
+              <label style="font-size:12px; color:var(--muted); margin-right:6px;">轮次:</label>
+              <select id="ganttStepSelect" class="run-switcher" onchange="renderSelectedGantt()"></select>
+            </div>
+          </div>
+          <div id="dagGanttSvg" style="width:100%; overflow-x:auto;"></div>
+        </div>
+      </div>
+
+      <!-- Tab 3: Agent 与提案 -->
+      <div class="tab-pane" id="tab-agents">
+        <div class="section-card">
+          <div class="section-head">
+            <span>实时人工引导注入（Steering / `/goal`）</span>
+            <span id="controlFeedback" style="font-size:12px; color:var(--green);"></span>
+          </div>
+          <div class="input-row">
+            <input type="text" id="injectInput" class="text-input" placeholder="输入优化引导或 '/goal <自然语言目标>' 实时注入下一轮..." />
+            <button class="btn btn-primary" onclick="sendControl('inject')">注入引导</button>
+          </div>
+          <div id="steeringPills" style="display:flex; flex-wrap:wrap; gap:6px; margin-top:10px;"></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="section-card">
+            <div class="section-head">
+              <span>当前生效门控（Class 1 / Class 2）</span>
+              <span style="font-size:11.5px; color:var(--muted);">无条件红线 + 阶段门控</span>
+            </div>
+            <div id="activeGatesList" style="display:flex; flex-direction:column; gap:8px;"></div>
+          </div>
+          <div class="section-card">
+            <div class="section-head">
+              <span>最终交付产物（Deliverables）</span>
+              <select id="deliverableSelect" class="run-switcher" onchange="renderDeliverablesPanel()">
+                <option value="summary">DELIVERABLE_SUMMARY.md</option>
+                <option value="patch">best_optimization.patch</option>
+              </select>
+            </div>
+            <pre id="deliverableViewer"># 暂无交付产物</pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 4: 指标 (3-Layer Design: Launch Contract -> Round Progress -> Step Curves & Round Table) -->
+      <div class="tab-pane" id="tab-metrics">
+        <div class="section-card">
+          <div class="section-head">
+            <span>启动期 Relax 指标总览（未达阶段统一显示「无此数据」）</span>
+            <span id="metricsProfileBadge" class="pill-tag">watch</span>
+          </div>
+          <div id="declaredKpiGrid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(165px, 1fr)); gap:10px;"></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="section-card">
+            <div class="section-head">
+              <span>主进度随轮次变化（实现得分 → 实际加速比）</span>
+              <span style="font-size:11.5px; color:var(--muted);">含 W0→W1 演进拐点</span>
+            </div>
+            <div id="metricChartSvg" style="width:100%; height:215px;"></div>
+          </div>
+          <div class="section-card">
+            <div class="section-head">
+              <span>调度闭环遥测（&Psi;<sub>t</sub> Telemetry）</span>
+              <span style="font-size:11.5px; color:var(--muted);">gang_wait | frag | mvcc | abort</span>
+            </div>
+            <div id="telemetryChartSvg" style="width:100%; height:215px;"></div>
+          </div>
+        </div>
+
+        <div class="section-card" id="trainingCurveCard">
+          <div class="section-head">
+            <span>逐轮训练曲线对齐 — Relax 上报 Metric 多训练叠加对比</span>
+            <div id="curveMetricTabs" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;"></div>
+          </div>
+          <div id="trainingCurveLegend" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; font-size:12px;"></div>
+          <div id="trainingCurveSvg" style="width:100%; height:280px;"></div>
+        </div>
+
+        <div class="section-card">
+          <div class="section-head">
+            <span>逐轮 Relax 上报 Metric 明细表</span>
+            <span style="font-size:11.5px; color:var(--muted);">未上报单元格显示「无此数据」</span>
+          </div>
+          <div id="roundMetricsTableWrap" style="overflow-x:auto;"></div>
+        </div>
+      </div>
+
+      <!-- Tab 5: Workflow 演进 -->
+      <div class="tab-pane" id="tab-workflow">
+        <div class="section-card">
+          <div class="section-head">
+            <span>Self-Evolving workflow.yaml 演化历史</span>
+            <select id="wfStepSelect" class="run-switcher" onchange="renderSelectedWorkflow()"></select>
+          </div>
+          <div id="wfMutationsBox" style="font-size:12px; color:var(--text-secondary); margin-bottom:10px;"></div>
+          <pre id="wfYamlViewer"># 等待 workflow 数据...</pre>
+        </div>
+      </div>
+
+      <!-- Tab 6: 训练内调优 -->
+      <div class="tab-pane" id="tab-autotune">
+        <div class="section-card">
+          <div class="section-head">
+            <span>Relax 引擎内热替换与在线调优记录</span>
+            <span style="font-size:11.5px; color:var(--muted);">autotune_steps.jsonl</span>
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr><th>Step</th><th>Tier</th><th>Target / Endpoint</th><th>Gain</th><th>Cumulative</th><th>Status</th></tr>
+              </thead>
+              <tbody id="autotuneTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 7: 记忆库 (JSON verl/slime + RSI Self-Writes + Memory Skill Audit) -->
+      <div class="tab-pane" id="tab-memory">
+        <div class="section-card">
+          <div class="section-head">
+            <span>经验记忆库概览（本地 JSON verl/slime + RSI 自写入 + 外部 Memory Skill）</span>
+            <span id="memoryStatsBadge" class="pill-tag">0 条记忆</span>
+          </div>
+          <div id="memorySourcesBar" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;"></div>
+          <div class="grid-2">
+            <div>
+              <div style="font-size:12.5px; font-weight:600; margin-bottom:8px;">每轮记忆查询与引用审计（memory_audit.jsonl）</div>
+              <div id="memoryAuditList" style="max-height:340px; overflow-y:auto; display:flex; flex-direction:column; gap:8px;"></div>
+            </div>
+            <div>
+              <div style="font-size:12.5px; font-weight:600; margin-bottom:8px;">本实验写入的 RSI 经验条目（Self-Writeback）</div>
+              <div id="memoryWritesList" style="max-height:340px; overflow-y:auto; display:flex; flex-direction:column; gap:8px;"></div>
+            </div>
+          </div>
+        </div>
+        <div class="section-card">
+          <div class="section-head">
+            <span>记忆库条目浏览（verl / slime 公开 PR 与历史经验）</span>
+            <input type="text" id="memorySearchInput" class="text-input" style="max-width:260px; padding:4px 10px; font-size:12px;" placeholder="搜索关键词..." oninput="renderMemoryBank(latestRunDetail?.memory)" />
+          </div>
+          <div id="memoryRecordsTable" style="max-height:320px; overflow-y:auto;"></div>
+        </div>
+      </div>
+
+      <!-- Tab 8: 事件日志 -->
+      <div class="tab-pane" id="tab-events">
+        <div class="section-card">
+          <div class="section-head">
+            <span>实时事件流（events.jsonl）</span>
+            <span id="eventCountLabel" style="font-size:11.5px; color:var(--muted);">0 条记录</span>
+          </div>
+          <pre id="eventsViewer" style="max-height:420px;"># 暂无事件</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let allRuns = [];
+    let selectedRunId = null;
+    let latestRunDetail = null;
+    let selectedRoundStep = null;
+    let canvasExpanded = true;
+    let activeCurveMetric = null;
+    let curveDeltaMode = false;
+    const hiddenCurveExps = new Set();
+    const CURVE_PALETTE = ["#059669", "#2563eb", "#db2777", "#d97706", "#7c3aed", "#0891b2", "#e11d48", "#65a30d"];
+
+    function escapeHtml(s) {
+      return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function fmtTokens(n) {
+      const v = Number(n || 0);
+      if (v >= 1e6) return (v / 1e6).toFixed(2) + "M";
+      if (v >= 1e3) return (v / 1e3).toFixed(1) + "K";
+      return String(v);
+    }
+
+    function fmtDuration(sec) {
+      const s = Math.max(0, Math.round(Number(sec || 0)));
+      if (s >= 3600) return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
+      if (s >= 60) return `${Math.floor(s / 60)}m ${s % 60}s`;
+      return `${s}s`;
+    }
+
+    function switchTab(tabId, btnEl) {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
+      if (btnEl) btnEl.classList.add("active");
+      const pane = document.getElementById("tab-" + tabId);
+      if (pane) pane.classList.add("active");
+    }
+
+    function setCanvasExpanded(flag) {
+      canvasExpanded = flag;
+      renderWorkflowCanvas();
+    }
+
+    async function fetchJson(url, opts) {
+      const res = await fetch(url, opts);
+      return await res.json();
+    }
+
+    async function refreshAll() {
+      try {
+        const data = await fetchJson("/api/runs");
+        allRuns = data.runs || [];
+        const sel = document.getElementById("runSelect");
+        if (allRuns.length) {
+          if (!selectedRunId || !allRuns.some(r => r.run_id === selectedRunId)) {
+            selectedRunId = allRuns[0].run_id;
+          }
+          sel.innerHTML = allRuns.map(r =>
+            `<option value="${escapeHtml(r.run_id)}" ${r.run_id === selectedRunId ? "selected" : ""}>${escapeHtml(r.task_name || r.run_id)} (${escapeHtml(r.status)})</option>`
+          ).join("");
+          await loadRunDetail(selectedRunId);
+        } else {
+          sel.innerHTML = `<option value="">暂无运行记录</option>`;
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    async function selectRun(runId) {
+      if (!runId) return;
+      selectedRunId = runId;
+      selectedRoundStep = null;
+      await loadRunDetail(runId);
+    }
+
+    async function loadRunDetail(runId) {
+      const d = await fetchJson(`/api/run/${encodeURIComponent(runId)}`);
+      if (!d || d.error) return;
+      latestRunDetail = d;
+      renderCampaign(d);
+    }
+
+    function renderCampaign(d) {
+      const st = d.state || {};
+      const steps = d.steps || [];
+      const best = st.best_metrics || {};
+      const base = st.baseline_metrics || {};
+      const usage = st.codex_usage || {};
+      const ganttSteps = d.dag_gantt?.steps || [];
+      const status = String(st.status || "running").toLowerCase();
+
+      document.getElementById("campaignTitle").textContent = st.task_name || d.run_id;
+      const steerDesc = (st.steering_history && st.steering_history.length)
+        ? st.steering_history[st.steering_history.length - 1]
+        : `Target: ${st.target_repo || "—"} | Gate: ${st.eval_script || "auto"} | Phase: ${st.current_phase || "stage_1"}`;
+      document.getElementById("campaignDesc").textContent = steerDesc;
+
+      const livePill = document.getElementById("livePill");
+      livePill.className = `live-pill ${status}`;
+      document.getElementById("livePillText").textContent = status === "running" ? "实时" : (status === "completed" ? "已完成" : status);
+      document.getElementById("metaHost").textContent = st.target_repo || d.run_dir || "local";
+      document.getElementById("metaUpdated").textContent = st.updated_at ? `数据时间 ${new Date(st.updated_at * 1000).toLocaleString()}` : "";
+      document.getElementById("relaxModeBadge").textContent = st.relax_status?.mode_label || "OFFLINE: Process Eval Mode";
+
+      // 8 KPI cells
+      const statusChip = document.getElementById("kpiStatusChip");
+      statusChip.className = `status-chip ${status}`;
+      const zhStatus = { running: "运行中", completed: "已完成", paused: "已暂停", failed: "失败", stopped: "已停止" }[status] || status;
+      document.getElementById("kpiStatusText").textContent = zhStatus;
+      document.getElementById("kpiStatusSub").textContent = status === "running" ? "控制器存活" : `PID ${st.pid || "—"}`;
+
+      document.getElementById("kpiRounds").textContent = `${st.current_step ?? steps.length}`;
+      document.getElementById("kpiRoundsSub").textContent = st.max_steps ? `上限 ${st.max_steps} 轮` : "不设上限";
+
+      const wfVer = st.workflow_version || 1;
+      document.getElementById("kpiWorkflow").textContent = `W${wfVer}`;
+      document.getElementById("kpiWorkflowSub").textContent = `共 ${Math.max(wfVer, (d.workflow_history || []).length + 1)} 个版本`;
+
+      const dm = d.dashboard_metrics || null;
+      const mp = dm?.main_progress;
+      const lblEl = document.getElementById("kpiBestLabel");
+      if (lblEl) lblEl.textContent = mp?.label || "实现进度 / 加速比";
+      if (mp && mp.has_data) {
+        document.getElementById("kpiBestSpeedup").textContent = mp.display;
+        document.getElementById("kpiBestSub").textContent = mp.sub || "";
+      } else {
+        document.getElementById("kpiBestSpeedup").innerHTML = `<span style="color:var(--muted); font-size:15px; font-weight:500;">无此数据</span>`;
+        document.getElementById("kpiBestSub").textContent = mp?.sub || "当前阶段尚未上报";
+      }
+
+      const bestSha = String(st.best_commit || st.base_commit || "—").slice(0, 10);
+      document.getElementById("kpiCommit").textContent = bestSha;
+      const promotedStep = [...steps].reverse().find(s => s.improved || s.committed_sha);
+      document.getElementById("kpiCommitSub").textContent = promotedStep ? `晋升于 round-${String(promotedStep.step).padStart(4, "0")}` : "初始基线";
+
+      const validCount = steps.filter(s => s.accepted || s.eval_metrics?.smoke_ok).length;
+      document.getElementById("kpiValidExps").textContent = `${validCount}`;
+      document.getElementById("kpiValidSub").textContent = `共 ${steps.length} 次真实训练`;
+
+      document.getElementById("kpiTokens").textContent = fmtTokens(usage.total_tokens || 0);
+      document.getElementById("kpiTokensSub").textContent = `agent 实际用量`;
+
+      // Compute GPU/NPU hours from Gantt
+      let totalGpuSec = 0;
+      let maxDevCount = 0;
+      for (const gs of ganttSteps) {
+        for (const n of (gs.nodes || [])) {
+          const gCount = (n.gpu_ids || []).length;
+          if (gCount > maxDevCount) maxDevCount = gCount;
+          totalGpuSec += gCount * Number(n.duration_s || 0);
+        }
+      }
+      document.getElementById("kpiGpuHours").textContent = (totalGpuSec / 3600).toFixed(2) + "h";
+      document.getElementById("kpiGpuSub").textContent = `${maxDevCount || (st.config?.gpu_ids?.length || 0)} 卡/次`;
+
+      // Round Stepper Rail
+      renderRoundRail(steps, ganttSteps, st);
+
+      // Tab contents
+      renderWorkflowCanvas();
+      populateGanttSelector(ganttSteps);
+      renderDeclaredKpis(dm);
+      renderTrainingCurves(d.training_curves || { metrics: [], experiments: [] }, dm);
+      renderMetricCurves(steps, base, dm);
+      renderRoundMetricsTable(dm);
+      renderTelemetryCurves(steps);
+      populateWorkflowSelector(d.workflow_history || [], d.active_workflow?.yaml || "");
+      renderAutotuneTable(d.autotune_steps || []);
+      renderMemoryBank(d.memory || null);
+      renderActiveGatesPanel(d.active_gates || st.active_gates || []);
+      renderDeliverablesPanel();
+      renderEvents(d.events || []);
+
+      const allSteer = [...new Set([...(st.steering_history || []), ...(st.queued_steering || [])])];
+      document.getElementById("steeringPills").innerHTML = allSteer.map(s => `<span class="pill-tag">⚡ ${escapeHtml(s)}</span>`).join("");
+    }
+
+    function renderRoundRail(steps, ganttSteps, st) {
+      const rail = document.getElementById("roundRail");
+      const roundNums = [...new Set([...steps.map(s => s.step), ...ganttSteps.map(g => g.step)])].sort((a, b) => a - b);
+      if (!roundNums.length) {
+        rail.innerHTML = `<div class="round-card active"><div class="round-head"><span class="round-pill running"><span class="dot"></span>第 0 轮</span><span class="round-wf">W1</span></div><div class="round-stats">等待首个实验完成...</div></div>`;
+        return;
+      }
+      if (selectedRoundStep === null || !roundNums.includes(selectedRoundStep)) {
+        selectedRoundStep = roundNums[roundNums.length - 1];
+      }
+
+      let html = "";
+      let prevWf = null;
+      roundNums.forEach((rNum, idx) => {
+        const sObj = steps.find(s => s.step === rNum) || {};
+        const gObj = ganttSteps.find(g => g.step === rNum) || {};
+        const wfV = sObj.workflow_version || gObj.workflow_version || 1;
+        if (idx > 0) {
+          const changed = prevWf !== null && wfV !== prevWf;
+          html += `<div class="round-arrow">${changed ? `<strong>W${prevWf} → W${wfV}</strong>structure` : `W${wfV}<br/>沿用`}</div>`;
+        }
+        prevWf = wfV;
+
+        const accepted = Boolean(sObj.accepted);
+        const isCurrentRunning = (rNum === roundNums[roundNums.length - 1]) && (st.status === "running");
+        const pillCls = isCurrentRunning ? "running" : (accepted ? "ok" : "fail");
+        const nodes = gObj.nodes || [];
+        const wallS = nodes.length ? Math.max(...nodes.map(n => Number(n.end_offset_s || 0))) : Number(sObj.eval_metrics?.eval_wall_s || 0);
+        const bestSp = Number(sObj.best_speedup || sObj.eval_metrics?.speedup || 0);
+        const dirText = sObj.committed_sha ? `晋升 ${String(sObj.committed_sha).slice(0, 8)} · ${Number(sObj.eval_metrics?.tokens_per_s || 0).toFixed(0)} tok/s` : (sObj.eval_metrics?.stderr || "探索与验证中");
+        const activeCls = rNum === selectedRoundStep ? "active" : "";
+
+        html += `
+          <div class="round-card ${activeCls}" onclick="selectRound(${rNum})">
+            <div class="round-head">
+              <span class="round-pill ${pillCls}"><span class="dot"></span>第 ${rNum} 轮</span>
+              <span class="round-wf">W${wfV}</span>
+            </div>
+            <div class="round-stats">节点 ${nodes.length || "—"} · ${accepted ? "通过门控" : "未晋升"} · 误差 ${sObj.eval_metrics?.max_abs_err ?? "—"}</div>
+            <div class="round-dir" title="${escapeHtml(dirText)}">方向: ${escapeHtml(dirText)}</div>
+            <div class="round-foot">
+              <span>累计 ${bestSp > 0 ? "×" + bestSp.toFixed(3) : "—"}</span>
+              <span>${wallS > 0 ? fmtDuration(wallS) : "—"}</span>
+            </div>
+          </div>`;
+      });
+      rail.innerHTML = html;
+    }
+
+    function selectRound(rNum) {
+      selectedRoundStep = rNum;
+      const d = latestRunDetail;
+      if (!d) return;
+      renderRoundRail(d.steps || [], d.dag_gantt?.steps || [], d.state || {});
+      renderWorkflowCanvas();
+      const gSel = document.getElementById("ganttStepSelect");
+      if (gSel && [...gSel.options].some(o => String(o.value) === String(rNum))) {
+        gSel.value = String(rNum);
+        renderSelectedGantt();
+      }
+    }
+
+    function renderWorkflowCanvas() {
+      const box = document.getElementById("workflowCanvasSvg");
+      const d = latestRunDetail;
+      if (!box || !d) return;
+      const ganttSteps = d.dag_gantt?.steps || [];
+      const entry = ganttSteps.find(g => g.step === selectedRoundStep) || ganttSteps[ganttSteps.length - 1];
+      const wfVer = entry?.workflow_version || d.state?.workflow_version || 1;
+      document.getElementById("canvasWfBadge").textContent = `W${wfVer}`;
+
+      const rawNodes = entry?.nodes || [];
+      if (!rawNodes.length) {
+        box.innerHTML = `<div style="padding:48px; text-align:center; color:var(--muted); font-size:13px;">第 ${selectedRoundStep ?? 0} 轮暂无工作流画布节点轨迹。</div>`;
+        return;
+      }
+
+      // Group nodes into topological columns: plan -> explore -> probe -> merge -> verify -> evolve
+      const colOrder = ["plan", "explore", "probe", "merge", "verify", "evolve"];
+      const cols = [];
+      for (const t of colOrder) {
+        const group = rawNodes.filter(n => n.type === t);
+        if (group.length) cols.push({ type: t, nodes: group });
+      }
+      if (!cols.length) cols.push({ type: "other", nodes: rawNodes });
+
+      const nodeW = 188, nodeH = 74, colGap = 76, rowGap = 24, padX = 36, padY = 42;
+      const maxRows = Math.max(...cols.map(c => c.nodes.length));
+      const svgW = Math.max(960, padX * 2 + cols.length * nodeW + (cols.length - 1) * colGap);
+      const svgH = Math.max(340, padY * 2 + maxRows * nodeH + (maxRows - 1) * rowGap + 24);
+
+      const pos = {};
+      cols.forEach((c, ci) => {
+        const x = padX + ci * (nodeW + colGap);
+        const totalH = c.nodes.length * nodeH + (c.nodes.length - 1) * rowGap;
+        const startY = Math.max(padY, (svgH - totalH) / 2);
+        c.nodes.forEach((n, ri) => {
+          pos[n.node_id] = { x, y: startY + ri * (nodeH + rowGap), node: n };
+        });
+      });
+
+      // Draw curved Bezier edges between consecutive columns (or explicit depends_on)
+      let edgesSvg = `<defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#94a3b8"/></marker></defs>`;
+      for (let ci = 1; ci < cols.length; ci++) {
+        const prevCol = cols[ci - 1].nodes;
+        const curCol = cols[ci].nodes;
+        curCol.forEach((n, idx) => {
+          const deps = (n.depends_on && n.depends_on.length)
+            ? n.depends_on.filter(dep => pos[dep])
+            : [prevCol[Math.min(idx, prevCol.length - 1)].node_id];
+          deps.forEach(depId => {
+            const p1 = pos[depId], p2 = pos[n.node_id];
+            if (!p1 || !p2) return;
+            const x1 = p1.x + nodeW, y1 = p1.y + nodeH / 2;
+            const x2 = p2.x, y2 = p2.y + nodeH / 2;
+            const cx = (x1 + x2) / 2;
+            const ok = p1.node.status === "ok" && p2.node.status === "ok";
+            edgesSvg += `<path d="M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}" fill="none" stroke="${ok ? "#6ee7b7" : "#cbd5e1"}" stroke-width="1.8" marker-end="url(#arr)"/>`;
+          });
+        });
+      }
+
+      // Optional subtle subgraph box around explore+probe when expanded
+      let groupSvg = "";
+      if (canvasExpanded) {
+        const epNodes = rawNodes.filter(n => n.type === "explore" || n.type === "probe").map(n => pos[n.node_id]).filter(Boolean);
+        if (epNodes.length >= 2) {
+          const gx1 = Math.min(...epNodes.map(p => p.x)) - 16;
+          const gy1 = Math.min(...epNodes.map(p => p.y)) - 28;
+          const gx2 = Math.max(...epNodes.map(p => p.x)) + nodeW + 16;
+          const gy2 = Math.max(...epNodes.map(p => p.y)) + nodeH + 16;
+          groupSvg = `
+            <rect x="${gx1}" y="${gy1}" width="${gx2 - gx1}" height="${gy2 - gy1}" rx="12" fill="rgba(239,246,255,0.45)" stroke="#93c5fd" stroke-width="1.3"/>
+            <text x="${gx1 + 12}" y="${gy1 + 18}" fill="#2563eb" font-size="11.5" font-weight="600">L parallel_explore_probe · ${epNodes.length} nodes</text>`;
+        }
+      }
+
+      // Draw crisp light-mode node cards matching screenshot
+      const statusPalette = {
+        ok: { fill: "#ecfdf5", stroke: "#6ee7b7", badge: "#059669", label: "成功" },
+        running: { fill: "#eff6ff", stroke: "#60a5fa", badge: "#2563eb", label: "进行中" },
+        rejected: { fill: "#fef2f2", stroke: "#fca5a5", badge: "#dc2626", label: "失败" },
+        failed: { fill: "#fef2f2", stroke: "#fca5a5", badge: "#dc2626", label: "失败" },
+        preempted: { fill: "#f8fafc", stroke: "#cbd5e1", badge: "#64748b", label: "跳过" },
+      };
+      const kindTag = { plan: "A", explore: "A", probe: "S", merge: "T", verify: "S", evolve: "T" };
+
+      let nodesSvg = "";
+      Object.values(pos).forEach(({ x, y, node: n }) => {
+        const st = statusPalette[n.status] || { fill: "#ffffff", stroke: "#cbd5e1", badge: "#64748b", label: n.status || "未执行" };
+        const devLabel = (n.gpu_ids && n.gpu_ids.length)
+          ? (n.gpu_ids.length > 2 ? `DEV[${n.gpu_ids[0]}..${n.gpu_ids[n.gpu_ids.length - 1]}]` : `DEV[${n.gpu_ids.join(",")}]`)
+          : "CPU/LLM";
+        const spStr = n.speedup ? `×${Number(n.speedup).toFixed(2)}` : "";
+        const isSelected = window._selectedCanvasNodeId === n.node_id;
+        nodesSvg += `
+          <g style="cursor:pointer;" onclick="openNodeInspector('${escapeHtml(n.node_id)}')">
+            <rect x="${x}" y="${y}" width="${nodeW}" height="${nodeH}" rx="9" fill="${st.fill}" stroke="${isSelected ? "#2563eb" : st.stroke}" stroke-width="${isSelected ? "2.4" : "1.4"}"/>
+            <rect x="${x + 10}" y="${y + 10}" width="18" height="18" rx="4" fill="#ffffff" stroke="${st.stroke}" stroke-width="1"/>
+            <text x="${x + 19}" y="${y + 23}" text-anchor="middle" fill="${st.badge}" font-size="10.5" font-weight="700">${kindTag[n.type] || "T"}</text>
+            <text x="${x + 34}" y="${y + 23}" fill="#0f172a" font-size="12.5" font-weight="600">${escapeHtml(n.node_id)}</text>
+            <text x="${x + nodeW - 10}" y="${y + 23}" text-anchor="end" fill="${st.badge}" font-size="11" font-weight="600">${st.label}</text>
+            <text x="${x + 12}" y="${y + 44}" fill="#475569" font-size="11">${escapeHtml((n.role || n.type).length > 22 ? (n.role || n.type).slice(0, 21) + "…" : (n.role || n.type))}</text>
+            <text x="${x + 12}" y="${y + 63}" fill="#64748b" font-size="10.5">${fmtDuration(n.duration_s)} · ${devLabel}</text>
+            <text x="${x + nodeW - 10}" y="${y + 63}" text-anchor="end" fill="#059669" font-size="11" font-weight="700">${spStr}</text>
+            <title>点击查看 ${escapeHtml(n.node_id)} 执行详情与记忆查询</title>
+          </g>`;
+      });
+
+      box.innerHTML = `<svg viewBox="0 0 ${svgW} ${svgH}" width="${svgW}" height="${svgH}" style="display:block; margin:0 auto;">${groupSvg}${edgesSvg}${nodesSvg}</svg>`;
+    }
+
+    /* Quick Directive Bar */
+    function toggleQuickDirect(force) {
+      const bar = document.getElementById("quickDirectBar");
+      if (!bar) return;
+      const show = (typeof force === "boolean") ? force : (bar.style.display === "none");
+      bar.style.display = show ? "block" : "none";
+      if (show) document.getElementById("quickDirectInput")?.focus();
+    }
+    async function sendQuickDirect() {
+      const inp = document.getElementById("quickDirectInput");
+      if (!inp || !inp.value.trim()) return;
+      const mainInp = document.getElementById("injectInput");
+      if (mainInp) mainInp.value = inp.value.trim();
+      await sendControl("inject");
+      inp.value = "";
+      toggleQuickDirect(false);
+    }
+
+    /* ComfyUI-Style Node Inspector Drawer */
+    function closeNodeInspector() {
+      window._selectedCanvasNodeId = null;
+      const drawer = document.getElementById("nodeInspectorDrawer");
+      if (drawer) drawer.style.display = "none";
+      renderWorkflowCanvas();
+    }
+    function openNodeInspector(nodeId) {
+      window._selectedCanvasNodeId = nodeId;
+      renderWorkflowCanvas();
+      const drawer = document.getElementById("nodeInspectorDrawer");
+      const titleEl = document.getElementById("inspectorTitle");
+      const bodyEl = document.getElementById("inspectorBody");
+      if (!drawer || !bodyEl) return;
+
+      const d = latestRunDetail || {};
+      const ganttSteps = d.dag_gantt?.steps || [];
+      const curGantt = (selectedRoundStep !== null && ganttSteps.find(g => g.step === selectedRoundStep)) || ganttSteps[ganttSteps.length - 1];
+      const stepNum = curGantt?.step || d.state?.current_step || 1;
+      const gNode = (curGantt?.nodes || []).find(n => n.node_id === nodeId) || {};
+      const safeId = String(nodeId).replace(/[^a-zA-Z0-9\-_.]/g, "_");
+      const detailKey = `step_${String(stepNum).padStart(3, "0")}_${safeId}`;
+      const nd = (d.node_details || {})[detailKey] || {};
+
+      // Find memory queries associated with this step + agent
+      const memAudit = (d.memory?.audit_events || []).filter(e => e.action === "query" && Number(e.step) === Number(stepNum) && (!e.agent_id || e.agent_id === nodeId));
+
+      titleEl.textContent = `${nodeId} · 第 ${stepNum} 轮`;
+      let html = `
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:10px; background:#f8fafc; padding:8px; border-radius:7px; border:1px solid var(--border-soft);">
+          <div><span style="color:var(--muted);">角色:</span> <strong>${escapeHtml(gNode.role || nd.role || gNode.type || "—")}</strong></div>
+          <div><span style="color:var(--muted);">状态:</span> <strong>${escapeHtml(gNode.status || "—")}</strong></div>
+          <div><span style="color:var(--muted);">耗时:</span> ${fmtDuration(gNode.duration_s)}</div>
+          <div><span style="color:var(--muted);">Tokens:</span> ${nd.tokens ? fmtTokens(nd.tokens) : "—"}</div>
+        </div>`;
+
+      if (nd.modified_files && nd.modified_files.length) {
+        html += `<div style="margin-bottom:10px;"><div style="font-weight:600; color:var(--text); margin-bottom:4px;">改动文件 (${nd.modified_files.length})</div>
+          <div style="display:flex; flex-wrap:wrap; gap:4px;">${nd.modified_files.map(f => `<span class="pill-tag">${escapeHtml(f)}</span>`).join("")}</div></div>`;
+      }
+
+      const hits = nd.memory_hits || (memAudit[0]?.hits || []);
+      if (hits.length) {
+        html += `<div style="margin-bottom:10px;"><div style="font-weight:600; color:var(--text); margin-bottom:4px;">本轮记忆查询 (${hits.length} 条命中)</div>
+          ${hits.map(h => `<div style="padding:6px 8px; border:1px solid var(--border-soft); border-radius:6px; margin-bottom:5px; background:#f8fafc;">
+            <div style="display:flex; justify-content:space-between; gap:6px;"><code style="font-size:10.5px;">${escapeHtml(h.id)}</code><span style="font-size:10.5px; color:${h.cited ? "#059669" : "#64748b"};">${h.cited ? "✓ 已引用" : escapeHtml(h.source || "")}</span></div>
+            <div style="color:var(--text); margin-top:2px;">${escapeHtml(h.title || "")}</div>
+          </div>`).join("")}</div>`;
+      }
+
+      if (nd.response) {
+        html += `<div style="margin-bottom:10px;"><div style="font-weight:600; color:var(--text); margin-bottom:4px;">Agent 执行输出</div>
+          <pre style="max-height:200px; font-size:11px; white-space:pre-wrap; word-break:break-word;">${escapeHtml(nd.response.slice(0, 2200))}</pre></div>`;
+      }
+      if (nd.prompt) {
+        html += `<details style="margin-top:6px;"><summary style="cursor:pointer; font-weight:600; color:var(--text);">查看输入 Prompt</summary>
+          <pre style="max-height:180px; font-size:10.5px; margin-top:6px; white-space:pre-wrap; word-break:break-word;">${escapeHtml(nd.prompt.slice(0, 1800))}</pre></details>`;
+      }
+      if (!nd.response && !hits.length) {
+        html += `<div style="color:var(--muted); padding:10px 0; overflow-wrap:anywhere; word-break:break-all;">该节点暂无详细日志快照（工作目录：<code style="word-break:break-all;">${escapeHtml(gNode.worktree_path || "—")}</code>）。</div>`;
+      }
+
+      bodyEl.innerHTML = html;
+      drawer.style.display = "block";
+    }
+
+    /* Launch-Time Relax KPI Cards ("无此数据" when unreported) */
+    function renderDeclaredKpis(dm) {
+      const badge = document.getElementById("metricsProfileBadge");
+      const grid = document.getElementById("declaredKpiGrid");
+      if (!grid) return;
+      if (!dm || !Array.isArray(dm.kpis)) {
+        grid.innerHTML = `<div style="color:var(--muted); font-size:12px;">无此数据</div>`;
+        return;
+      }
+      if (badge) badge.textContent = `${dm.mode || "optimization"} · ${dm.task_type || "rl"} (${dm.kpis.length} metrics)`;
+      grid.innerHTML = dm.kpis.map(k => `
+        <div style="border:1px solid var(--border); border-radius:8px; padding:10px 12px; background:${k.has_data ? "#ffffff" : "#f8fafc"};">
+          <div style="font-size:11.5px; color:var(--muted); margin-bottom:4px;">${escapeHtml(k.label || k.key)}</div>
+          <div style="font-size:${k.has_data ? "19px" : "14.5px"}; font-weight:${k.has_data ? "700" : "500"}; color:${k.has_data ? "var(--text)" : "var(--muted)"}; font-variant-numeric:tabular-nums;">${escapeHtml(k.display || "无此数据")}</div>
+          <div style="font-size:10.5px; color:var(--muted); margin-top:3px;"><code>${escapeHtml(k.key)}</code></div>
+        </div>`).join("");
+    }
+
+    /* Round-by-Round Relax Metrics Table */
+    function renderRoundMetricsTable(dm) {
+      const wrap = document.getElementById("roundMetricsTableWrap");
+      if (!wrap) return;
+      const rounds = dm?.rounds || [];
+      const kpis = dm?.kpis || [];
+      if (!rounds.length) {
+        wrap.innerHTML = `<div style="color:var(--muted); font-size:12px; padding:12px 0;">暂无训练轮次上报数据。</div>`;
+        return;
+      }
+      const headCols = kpis.map(k => `<th>${escapeHtml(k.label || k.key)}</th>`).join("");
+      const bodyRows = rounds.map(r => {
+        const progCell = r.phase === "optimization" && r.speedup
+          ? `<strong style="color:#059669;">×${Number(r.speedup).toFixed(3)}</strong>`
+          : `<strong style="color:#2563eb;">${Number(r.impl_score || 0).toFixed(0)}%</strong>`;
+        const metricCells = kpis.map(k => {
+          const cell = r.metrics?.[k.key];
+          return cell && cell.has_data
+            ? `<td>${escapeHtml(cell.display)}</td>`
+            : `<td style="color:var(--muted);">无此数据</td>`;
+        }).join("");
+        const statusBadge = r.improved
+          ? `<span style="color:#059669; font-weight:600;">✓ 晋升</span>`
+          : (r.accepted ? `<span style="color:#2563eb;">通过</span>` : `<span style="color:#dc2626;">未通过</span>`);
+        return `<tr>
+          <td><strong>第 ${r.step} 轮</strong> <span style="color:var(--muted); font-size:11px;">W${r.workflow_version}</span></td>
+          <td>${progCell}</td>
+          ${metricCells}
+          <td>${statusBadge}</td>
+        </tr>`;
+      }).join("");
+      wrap.innerHTML = `<table><thead><tr><th>轮次</th><th>主进度 (得分/加速比)</th>${headCols}<th>门控结论</th></tr></thead><tbody>${bodyRows}</tbody></table>`;
+    }
+
+    /* Memory Bank Tab Renderer */
+    function renderMemoryBank(mem) {
+      const badge = document.getElementById("memoryStatsBadge");
+      const srcBar = document.getElementById("memorySourcesBar");
+      const auditEl = document.getElementById("memoryAuditList");
+      const writesEl = document.getElementById("memoryWritesList");
+      const tblEl = document.getElementById("memoryRecordsTable");
+      if (!auditEl || !writesEl || !tblEl) return;
+      if (!mem) {
+        auditEl.innerHTML = `<div style="color:var(--muted); font-size:12px;">暂无记忆库数据。</div>`;
+        return;
+      }
+      if (badge) badge.textContent = `${mem.total_records || 0} 条记忆 · Skill ${mem.skill_configured ? "已接入" : "本地 JSON"}`;
+      if (srcBar) {
+        srcBar.innerHTML = Object.entries(mem.sources || {}).map(([k, v]) =>
+          `<span class="pill-tag">${escapeHtml(k)}: <strong>${v}</strong></span>`
+        ).join("");
+      }
+      const queries = (mem.audit_events || []).filter(e => e.action === "query").reverse();
+      auditEl.innerHTML = queries.length ? queries.map(q => `
+        <div style="border:1px solid var(--border); border-radius:8px; padding:9px 11px; background:#ffffff;">
+          <div style="display:flex; justify-content:space-between; font-size:11.5px; margin-bottom:4px;">
+            <strong>第 ${q.step} 轮 · ${escapeHtml(q.agent_id || "agent")}</strong>
+            <span style="color:var(--muted);">命中 ${q.hit_count || 0} 条 · ${(q.backends_used || []).join(", ")}</span>
+          </div>
+          <div style="font-size:11.5px; color:var(--text-secondary); margin-bottom:6px;">Query: ${escapeHtml((q.query || "").slice(0, 120))}</div>
+          ${(q.hits || []).map(h => `<div style="font-size:11px; padding:3px 6px; background:#f8fafc; border-radius:5px; margin-top:3px; display:flex; justify-content:space-between; gap:8px;">
+            <span><code>${escapeHtml(h.id)}</code> ${escapeHtml((h.title || "").slice(0, 70))}</span>
+            <span style="white-space:nowrap; color:${h.cited ? "#059669" : "#64748b"};">${h.cited ? "✓ 已引用" : escapeHtml(h.source || "")}</span>
+          </div>`).join("")}
+        </div>`).join("") : `<div style="color:var(--muted); font-size:12px;">尚未产生记忆查询记录。</div>`;
+
+      const writes = (mem.writes || []).slice().reverse();
+      writesEl.innerHTML = writes.length ? writes.map(w => `
+        <div style="border:1px solid var(--border); border-radius:8px; padding:9px 11px; background:#f8fafc;">
+          <div style="display:flex; justify-content:space-between; font-size:11.5px;">
+            <strong>${escapeHtml(w.title || w.id)}</strong>
+            <span class="pill-tag">${escapeHtml(w.outcome || "recorded")}</span>
+          </div>
+          <div style="font-size:11.5px; color:var(--text-secondary); margin-top:4px;">${escapeHtml(w.summary || "")}</div>
+        </div>`).join("") : `<div style="color:var(--muted); font-size:12px;">本实验尚未写入新的 RSI 经验条目。</div>`;
+
+      const qText = (document.getElementById("memorySearchInput")?.value || "").trim().toLowerCase();
+      const recs = (mem.sample_records || []).filter(r => !qText || (r.title || "").toLowerCase().includes(qText) || (r.source || "").toLowerCase().includes(qText));
+      tblEl.innerHTML = `<table><thead><tr><th>ID</th><th>来源</th><th>标题</th><th>标签</th></tr></thead><tbody>` +
+        recs.slice(0, 60).map(r => `<tr>
+          <td><code>${escapeHtml(r.id || "")}</code></td>
+          <td><span class="pill-tag">${escapeHtml(r.source || "")}</span></td>
+          <td>${escapeHtml((r.title || "").slice(0, 100))}</td>
+          <td style="font-size:11px; color:var(--muted);">${escapeHtml((r.tags || []).join(", "))}</td>
+        </tr>`).join("") + `</tbody></table>`;
+    }
+
+    /* Training Curves (Loss / MTP Loss / Reward / Grad Norm) */
+    function selectCurveMetric(m) {
+      activeCurveMetric = m;
+      renderTrainingCurves(latestRunDetail?.training_curves || { metrics: [], experiments: [] }, latestRunDetail?.dashboard_metrics || null);
+    }
+    function toggleCurveDeltaMode() {
+      curveDeltaMode = !curveDeltaMode;
+      renderTrainingCurves(latestRunDetail?.training_curves || { metrics: [], experiments: [] }, latestRunDetail?.dashboard_metrics || null);
+    }
+    function toggleCurveExperiment(id) {
+      if (hiddenCurveExps.has(id)) hiddenCurveExps.delete(id);
+      else hiddenCurveExps.add(id);
+      renderTrainingCurves(latestRunDetail?.training_curves || { metrics: [], experiments: [] }, latestRunDetail?.dashboard_metrics || null);
+    }
+    function _curveTolForMetric(metric, dm) {
+      const spec = (dm?.curves || []).find(c => c.key === metric);
+      if (spec && spec.parity_tol !== null && spec.parity_tol !== undefined) return Number(spec.parity_tol);
+      const m = String(metric || "").toLowerCase();
+      if (m.includes("grad_norm")) return 2.0;
+      if (m.includes("mtp_loss")) return 0.006;
+      if (m.includes("loss")) return 0.005;
+      if (m.includes("reward") || m.includes("acceptance") || m.includes("score")) return 0.02;
+      return 0.05;
+    }
+
+    function renderTrainingCurves(tc, dm) {
+      const tabsEl = document.getElementById("curveMetricTabs");
+      const legEl = document.getElementById("trainingCurveLegend");
+      const box = document.getElementById("trainingCurveSvg");
+      if (!tabsEl || !legEl || !box) return;
+
+      const reportedMetrics = tc?.metrics || [];
+      const declaredCurves = Array.isArray(dm?.curves) ? dm.curves.map(c => c.key) : [];
+      const metrics = [...new Set([...declaredCurves, ...reportedMetrics])];
+      const exps = tc?.experiments || [];
+      if (!metrics.length) {
+        tabsEl.innerHTML = `<span style="font-size:11.5px; color:var(--muted);">无此数据</span>`;
+        legEl.innerHTML = "";
+        box.innerHTML = `<div style="color:var(--muted); font-size:13px; padding:48px 0; text-align:center; background:#f8fafc; border:1px dashed var(--border); border-radius:8px;">无此数据（当前阶段尚未上报 Relax 训练曲线）</div>`;
+        return;
+      }
+
+      if (!activeCurveMetric || !metrics.includes(activeCurveMetric)) activeCurveMetric = metrics[0];
+
+      tabsEl.innerHTML = metrics.map(m => {
+        const hasSeries = exps.some(e => (e.series?.[m]?.length || 0) > 0);
+        return `<button class="curve-tab ${m === activeCurveMetric ? "active" : ""}" style="${hasSeries ? "" : "opacity:0.6;"}" onclick="selectCurveMetric('${escapeHtml(m)}')">${escapeHtml(m)}${hasSeries ? "" : " · 无此数据"}</button>`;
+      }).join("") + `<button class="curve-tab ${curveDeltaMode ? "delta-on" : ""}" onclick="toggleCurveDeltaMode()">${curveDeltaMode ? "Δ vs Baseline (开启)" : "Δ vs Baseline"}</button>`;
+
+      const expsWithActive = exps.filter(e => (e.series?.[activeCurveMetric]?.length || 0) > 0);
+      if (!expsWithActive.length) {
+        legEl.innerHTML = "";
+        box.innerHTML = `<div style="color:var(--muted); font-size:13px; padding:48px 0; text-align:center; background:#f8fafc; border:1px dashed var(--border); border-radius:8px;">
+          <div style="font-size:15px; font-weight:600; color:var(--text-secondary); margin-bottom:4px;">无此数据</div>
+          <div>指标 <code>${escapeHtml(activeCurveMetric)}</code> 已在启动期声明，当前阶段尚未上报数据。</div>
+        </div>`;
+        return;
+      }
+
+      const baseExp = expsWithActive.find(e => e.is_baseline) || expsWithActive[0];
+      const baseByStep = new Map((baseExp?.series?.[activeCurveMetric] || []).map(p => [Number(p[0]), Number(p[1])]));
+      const visibleExps = expsWithActive.filter(e => !hiddenCurveExps.has(e.id));
+      const transformed = visibleExps.map(e => {
+        const rawPts = e.series[activeCurveMetric] || [];
+        const pts = curveDeltaMode
+          ? rawPts.map(p => [Number(p[0]), Number((Number(p[1]) - (baseByStep.get(Number(p[0])) ?? Number(p[1]))).toFixed(6))])
+          : rawPts.map(p => [Number(p[0]), Number(p[1])]);
+        return { exp: e, pts };
+      });
+      const allPts = transformed.flatMap(t => t.pts);
+      const tol = _curveTolForMetric(activeCurveMetric, dm);
+
+      legEl.innerHTML = exps.map((e, idx) => {
+        if (!(e.series?.[activeCurveMetric]?.length > 0)) return "";
+        const isBase = Boolean(e.is_baseline);
+        const color = isBase ? "#334155" : CURVE_PALETTE[idx % CURVE_PALETTE.length];
+        const hidden = hiddenCurveExps.has(e.id);
+        const delta = e.max_delta_by_metric?.[activeCurveMetric];
+        let badge = "";
+        if (isBase) {
+          badge = `<span style="background:#f1f5f9; color:#334155; padding:1px 6px; border-radius:4px; font-size:10.5px; font-weight:600;">BASELINE</span>`;
+        } else if (delta !== undefined) {
+          const ok = delta <= tol;
+          badge = `<span style="background:${ok ? "#ecfdf5" : "#fef2f2"}; color:${ok ? "#059669" : "#dc2626"}; border:1px solid ${ok ? "#a7f3d0" : "#fecaca"}; padding:1px 6px; border-radius:4px; font-size:10.5px; font-weight:600; white-space:nowrap;">Δ=${delta.toFixed(5)} ${ok ? "ALIGNED" : "DRIFT"}</span>`;
+        }
+        const sp = e.speedup > 0 ? ` · ×${e.speedup.toFixed(2)}` : "";
+        return `<label onclick="toggleCurveExperiment('${escapeHtml(e.id)}')" style="display:inline-flex; align-items:center; gap:6px; padding:4px 9px; border-radius:7px; border:1px solid ${hidden ? "#e2e8f0" : color}; opacity:${hidden ? 0.45 : 1}; cursor:pointer; background:#ffffff;">
+          <span style="width:14px; height:3px; background:${color}; display:inline-block; ${isBase ? "border-top:2px dashed #334155; background:none; height:0;" : ""}"></span>
+          <span style="color:#0f172a; font-weight:500;">${escapeHtml(e.label)}${sp}</span>
+          ${badge}
+        </label>`;
+      }).join("");
+
+      if (!allPts.length) {
+        box.innerHTML = `<div style="color:var(--muted); font-size:12px; padding:20px 0;">请至少勾选一条实验曲线。</div>`;
+        return;
+      }
+
+      const w = 980, h = 265, padL = 68, padR = 24, padT = 18, padB = 34;
+      const xs = allPts.map(p => p[0]);
+      const ys = allPts.map(p => p[1]);
+      const minX = Math.min(...xs), maxX = Math.max(...xs);
+      let minY = Math.min(...ys), maxY = Math.max(...ys);
+      const spanY = Math.max(maxY - minY, curveDeltaMode ? 1e-4 : 1e-3);
+      minY -= spanY * 0.12; maxY += spanY * 0.12;
+
+      const sx = x => maxX === minX ? (padL + (w - padL - padR) / 2) : (padL + ((x - minX) / (maxX - minX)) * (w - padL - padR));
+      const sy = y => (h - padB) - ((y - minY) / Math.max(maxY - minY, 1e-6)) * (h - padT - padB);
+
+      let grid = "";
+      for (let i = 0; i <= 4; i++) {
+        const yv = minY + (maxY - minY) * (i / 4);
+        const py = sy(yv);
+        grid += `<line x1="${padL}" y1="${py}" x2="${w - padR}" y2="${py}" stroke="#e2e8f0" stroke-width="1"/>`;
+        grid += `<text x="${padL - 8}" y="${py + 4}" text-anchor="end" fill="#64748b" font-size="10.5">${curveDeltaMode ? yv.toFixed(5) : yv.toFixed(3)}</text>`;
+      }
+      const uniqueX = [...new Set(xs)].sort((a, b) => a - b);
+      const tickStep = Math.max(1, Math.ceil(uniqueX.length / 10));
+      for (let i = 0; i < uniqueX.length; i += tickStep) {
+        const xv = uniqueX[i], px = sx(xv);
+        grid += `<line x1="${px}" y1="${padT}" x2="${px}" y2="${h - padB}" stroke="#f1f5f9" stroke-width="1"/>`;
+        grid += `<text x="${px}" y="${h - 12}" text-anchor="middle" fill="#64748b" font-size="10.5">step ${xv}</text>`;
+      }
+
+      const ordered = [...transformed.filter(t => !t.exp.is_baseline), ...transformed.filter(t => t.exp.is_baseline)];
+      const paths = ordered.map(({ exp: e, pts }) => {
+        const origIdx = exps.findIndex(x => x.id === e.id);
+        const isBase = Boolean(e.is_baseline);
+        const color = isBase ? "#334155" : CURVE_PALETTE[origIdx % CURVE_PALETTE.length];
+        const dStr = pts.map((p, i) => `${i === 0 ? "M" : "L"}${sx(p[0]).toFixed(1)},${sy(p[1]).toFixed(1)}`).join(" ");
+        const dots = pts.map(p => `<circle cx="${sx(p[0]).toFixed(1)}" cy="${sy(p[1]).toFixed(1)}" r="${isBase ? 3 : 4}" fill="${color}"><title>${escapeHtml(e.label)} | step ${p[0]} | ${escapeHtml(activeCurveMetric)}${curveDeltaMode ? " Δ" : ""} = ${p[1]}</title></circle>`).join("");
+        return `<path d="${dStr}" fill="none" stroke="${color}" stroke-width="${isBase ? 2.0 : 2.6}" ${isBase ? 'stroke-dasharray="6,4"' : ""} stroke-linejoin="round" stroke-linecap="round"/>${dots}`;
+      }).join("");
+
+      box.innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">${grid}${paths}</svg>`;
+    }
+
+    function renderMetricCurves(steps, base, dm) {
+      const box = document.getElementById("metricChartSvg");
+      const rounds = dm?.rounds || [];
+      if (!steps.length && !rounds.length) {
+        box.innerHTML = `<div style="color:var(--muted); font-size:12px; padding-top:75px; text-align:center;">无此数据（等待首轮训练完成）</div>`;
+        return;
+      }
+      const w = 520, h = 205, padL = 48, padR = 22, padT = 26, padB = 30;
+      const hasAnyOpt = rounds.some(r => r.phase === "optimization" && r.speedup);
+      if (!hasAnyOpt && rounds.length) {
+        const pts = [{ step: 0, score: 0, wf: 1 }, ...rounds.map(r => ({ step: r.step, score: Number(r.impl_score || 0), wf: r.workflow_version, ok: r.accepted }))];
+        const xOf = i => padL + (i / Math.max(1, pts.length - 1)) * (w - padL - padR);
+        const yOf = v => padT + (1 - Math.min(100, Math.max(0, v)) / 100) * (h - padT - padB);
+        const line = pts.map((p, i) => `${xOf(i)},${yOf(p.score)}`).join(" ");
+        const dots = pts.map((p, i) => `<circle cx="${xOf(i)}" cy="${yOf(p.score)}" r="4.5" fill="${p.ok ? "#2563eb" : "#ffffff"}" stroke="#2563eb" stroke-width="2"><title>第 ${p.step} 轮: 实现得分 ${p.score}%</title></circle>`).join("");
+        const xLbl = pts.map((p, i) => `<text x="${xOf(i)}" y="${h - 8}" fill="#64748b" font-size="10" text-anchor="middle">R${p.step}</text>`).join("");
+        box.innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="100%" height="100%">
+          <line x1="${padL}" y1="${yOf(100)}" x2="${w - padR}" y2="${yOf(100)}" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+          <polyline fill="none" stroke="#2563eb" stroke-width="2.8" points="${line}"/>
+          ${dots}${xLbl}
+          <text x="6" y="${padT + 5}" fill="#64748b" font-size="10">100%</text>
+          <text x="12" y="${yOf(0) + 3}" fill="#64748b" font-size="10">0%</text>
+          <text x="${w - 220}" y="14" fill="#2563eb" font-size="10.5" font-weight="600">&mdash; 实现得分 (Score · 加速比: 无此数据)</text>
+        </svg>`;
+        return;
+      }
+
+      const pts = [{ step: 0, sp: 1.0, best: 1.0, wf: 1, ok: true }, ...steps.map(s => ({
+        step: s.step,
+        sp: Number(s.eval_metrics?.speedup || 0),
+        best: Number(s.best_speedup || 1.0),
+        wf: Number(s.workflow_version || 1),
+        ok: Boolean(s.accepted || s.improved),
+      }))];
+      const validSps = pts.map(p => Math.max(p.sp || 1.0, p.best || 1.0));
+      const maxSp = Math.max(1.3, ...validSps) * 1.08;
+      const minSp = Math.min(0.9, ...pts.filter(p => p.sp > 0).map(p => p.sp));
+      const xOf = i => padL + (i / Math.max(1, pts.length - 1)) * (w - padL - padR);
+      const yOf = v => padT + (1 - (v - minSp) / Math.max(0.05, maxSp - minSp)) * (h - padT - padB);
+      const lineBest = pts.map((p, i) => `${xOf(i)},${yOf(p.best)}`).join(" ");
+      const lineSp = pts.filter(p => p.sp > 0).map(p => `${xOf(pts.indexOf(p))},${yOf(p.sp)}`).join(" ");
+      const wfMarkers = pts.map((p, i) => (i > 0 && p.wf > pts[i - 1].wf)
+        ? `<line x1="${xOf(i)}" y1="${padT}" x2="${xOf(i)}" y2="${h - padB}" stroke="#93c5fd" stroke-dasharray="3 3"/><text x="${xOf(i)}" y="${padT - 5}" fill="#2563eb" font-size="9.5" text-anchor="middle" font-weight="600">W${p.wf}</text>`
+        : "").join("");
+      const circles = pts.map((p, i) => p.sp > 0
+        ? `<circle cx="${xOf(i)}" cy="${yOf(p.sp)}" r="4.2" fill="${p.ok ? "#059669" : "#ffffff"}" stroke="${p.ok ? "#059669" : "#94a3b8"}" stroke-width="1.8"><title>第 ${p.step} 轮 (W${p.wf}): ×${p.sp.toFixed(3)} ${p.ok ? "(通过)" : "(未通过)"}</title></circle>`
+        : "").join("");
+      const xLabels = pts.map((p, i) => `<text x="${xOf(i)}" y="${h - 8}" fill="#64748b" font-size="10" text-anchor="middle">R${p.step}</text>`).join("");
+      box.innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="100%" height="100%">
+        <line x1="${padL}" y1="${yOf(1.0)}" x2="${w - padR}" y2="${yOf(1.0)}" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+        ${wfMarkers}
+        <polyline fill="none" stroke="#059669" stroke-width="3.0" points="${lineBest}"/>
+        <polyline fill="none" stroke="#2563eb" stroke-width="1.8" stroke-dasharray="5,3" points="${lineSp}"/>
+        ${circles}${xLabels}
+        <text x="4" y="${padT + 6}" fill="#64748b" font-size="10">×${maxSp.toFixed(2)}</text>
+        <text x="4" y="${yOf(1.0) + 3}" fill="#64748b" font-size="10">×1.00</text>
+        <text x="${w - 185}" y="14" fill="#059669" font-size="10.5" font-weight="600">&mdash; 累计最佳加速比</text>
+        <text x="${w - 70}" y="14" fill="#2563eb" font-size="10.5" font-weight="600">&mdash; 单轮实测</text>
+      </svg>`;
+    }
+
+    function renderTelemetryCurves(steps) {
+      const box = document.getElementById("telemetryChartSvg");
+      if (!steps.length) {
+        box.innerHTML = `<div style="color:var(--muted); font-size:12px; padding-top:70px; text-align:center;">等待调度遥测...</div>`;
+        return;
+      }
+      const w = 520, h = 195, padL = 40, padR = 20, padT = 22, padB = 28;
+      const xOf = i => padL + (i / Math.max(1, steps.length - 1)) * (w - padL - padR);
+      const yOf = v => padT + (1 - Math.min(1, Math.max(0, v))) * (h - padT - padB);
+      const mkLine = (key, color) => `<polyline fill="none" stroke="${color}" stroke-width="2" points="${steps.map((s, i) => `${xOf(i)},${yOf(Number(s.telemetry?.[key] || 0))}`).join(" ")}"/>`;
+      const xLabels = steps.map((s, i) => `<text x="${xOf(i)}" y="${h - 8}" fill="#64748b" font-size="10" text-anchor="middle">S${s.step}</text>`).join("");
+      box.innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="100%" height="100%">
+        <line x1="${padL}" y1="${yOf(0.5)}" x2="${w - padR}" y2="${yOf(0.5)}" stroke="#e2e8f0" stroke-dasharray="3 3"/>
+        ${mkLine("gang_wait_ratio", "#d97706")}${mkLine("gpu_fragmentation", "#2563eb")}${mkLine("mvcc_conflict_rate", "#dc2626")}${mkLine("rung_abort_rate", "#7c3aed")}
+        ${xLabels}
+        <text x="6" y="${padT + 6}" fill="#64748b" font-size="10">1.0</text>
+        <text x="6" y="${yOf(0.5) + 3}" fill="#64748b" font-size="10">0.5</text>
+        <text x="6" y="${h - padB}" fill="#64748b" font-size="10">0.0</text>
+        <text x="48" y="13" fill="#d97706" font-size="10.5">gang_wait</text>
+        <text x="122" y="13" fill="#2563eb" font-size="10.5">gpu_frag</text>
+        <text x="190" y="13" fill="#dc2626" font-size="10.5">mvcc_conflict</text>
+        <text x="285" y="13" fill="#7c3aed" font-size="10.5">rung_abort</text>
+      </svg>`;
+    }
+
+    function populateGanttSelector(ganttSteps) {
+      const sel = document.getElementById("ganttStepSelect");
+      const prev = sel.value;
+      sel.innerHTML = ganttSteps.map(s => `<option value="${s.step}">第 ${s.step} 轮 (W${s.workflow_version || 1})</option>`).join("");
+      if (ganttSteps.length) {
+        const target = selectedRoundStep !== null && ganttSteps.some(s => s.step === selectedRoundStep) ? String(selectedRoundStep) : (ganttSteps.some(s => String(s.step) === prev) ? prev : String(ganttSteps[ganttSteps.length - 1].step));
+        sel.value = target;
+      }
+      renderSelectedGantt();
+    }
+
+    function renderSelectedGantt() {
+      const box = document.getElementById("dagGanttSvg");
+      const steps = latestRunDetail?.dag_gantt?.steps || [];
+      if (!steps.length) {
+        box.innerHTML = `<div style="color:var(--muted); font-size:12.5px;">暂无时间线轨迹。</div>`;
+        return;
+      }
+      const selVal = document.getElementById("ganttStepSelect").value;
+      const entry = steps.find(s => String(s.step) === String(selVal)) || steps[steps.length - 1];
+      const nodes = entry.nodes || [];
+      const maxEnd = Math.max(0.1, ...nodes.map(n => Number(n.end_offset_s || 0.1)));
+      const rowH = 34, padL = 185, padR = 80, padT = 26;
+      const w = 960, h = padT + nodes.length * rowH + 22;
+      const colors = { plan: "#3b82f6", explore: "#8b5cf6", probe: "#f59e0b", merge: "#f97316", verify: "#10b981", evolve: "#64748b" };
+      const rowsSvg = nodes.map((n, idx) => {
+        const y = padT + idx * rowH;
+        const x1 = padL + (Number(n.start_offset_s) / maxEnd) * (w - padL - padR);
+        const bw = Math.max(8, ((Number(n.end_offset_s) - Number(n.start_offset_s)) / maxEnd) * (w - padL - padR));
+        const col = n.rung_aborted ? "#ef4444" : (colors[n.type] || "#3b82f6");
+        let devLabel = "CPU/LLM";
+        if (n.gpu_ids && n.gpu_ids.length) {
+          const ids = n.gpu_ids;
+          const contig = ids.length > 2 && ids.every((g, i) => i === 0 || g === ids[i - 1] + 1);
+          devLabel = contig ? `DEV[${ids[0]}..${ids[ids.length - 1]}]` : `DEV[${ids.join(",")}]`;
+        }
+        const barLabel = `${n.type}${n.speedup ? " (×" + Number(n.speedup).toFixed(2) + ")" : ""} · ${fmtDuration(n.duration_s)}`;
+        const inside = bw >= 115;
+        return `
+          <text x="8" y="${y + 18}" fill="#0f172a" font-size="12" font-weight="600">${escapeHtml(n.node_id)}</text>
+          <text x="106" y="${y + 18}" fill="#64748b" font-size="10.5">${devLabel}</text>
+          <rect x="${x1}" y="${y + 5}" width="${bw}" height="20" rx="5" fill="${col}" fill-opacity="0.88"/>
+          <text x="${inside ? x1 + 8 : x1 + bw + 8}" y="${y + 19}" fill="${inside ? "#ffffff" : "#334155"}" font-size="10.5" font-weight="600">${escapeHtml(barLabel)}</text>`;
+      }).join("");
+      box.innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}">
+        <text x="${padL}" y="15" fill="#64748b" font-size="10.5">0s</text>
+        <text x="${w - padR}" y="15" text-anchor="end" fill="#64748b" font-size="10.5">${fmtDuration(maxEnd)}</text>
+        ${rowsSvg}
+      </svg>`;
+    }
+
+    function populateWorkflowSelector(history, activeYaml) {
+      const sel = document.getElementById("wfStepSelect");
+      let opts = `<option value="active">当前生效 workflow.yaml</option>`;
+      if (latestRunDetail?.seed_workflow?.yaml) opts += `<option value="seed">初始种子 workflow.yaml</option>`;
+      opts += history.map(h => `<option value="${h.step}">第 ${h.step} 轮后 (W${h.diff?.to_version || 1})</option>`).join("");
+      sel.innerHTML = opts;
+      renderSelectedWorkflow();
+    }
+
+    function renderSelectedWorkflow() {
+      const sel = document.getElementById("wfStepSelect");
+      const viewer = document.getElementById("wfYamlViewer");
+      const mutBox = document.getElementById("wfMutationsBox");
+      if (!latestRunDetail) return;
+      if (sel.value === "active") {
+        viewer.textContent = latestRunDetail.active_workflow?.yaml || "# 暂无 workflow.yaml";
+        mutBox.textContent = `当前版本: W${latestRunDetail.state?.workflow_version || 1}`;
+      } else if (sel.value === "seed") {
+        viewer.textContent = latestRunDetail.seed_workflow?.yaml || "# 暂无种子 workflow";
+        mutBox.textContent = "初始只读种子模板";
+      } else {
+        const h = (latestRunDetail.workflow_history || []).find(x => String(x.step) === String(sel.value));
+        viewer.textContent = h?.yaml || "# 暂无快照";
+        const muts = h?.diff?.mutations || [];
+        mutBox.innerHTML = muts.length ? muts.map(m => `<div>• <strong>${escapeHtml(m.rule)}</strong>: ${escapeHtml(m.action)}</div>`).join("") : "本轮无结构变异。";
+      }
+    }
+
+    function renderAutotuneTable(rows) {
+      const body = document.getElementById("autotuneTableBody");
+      if (!rows.length) {
+        body.innerHTML = `<tr><td colspan="6" style="color:var(--muted); text-align:center; padding:24px;">当前为独立进程验证模式（未挂载在线 Relax Autotune 服务）。</td></tr>`;
+        return;
+      }
+      body.innerHTML = rows.map(r => `<tr>
+        <td>${r.step}</td><td>${escapeHtml(r.tier_name || r.tier)}</td><td>${escapeHtml(r.target || r.endpoint)}</td>
+        <td>+${(Number(r.measured_gain || 0) * 100).toFixed(2)}%</td><td>+${(Number(r.cumulative_gain || 0) * 100).toFixed(2)}%</td>
+        <td>${r.accepted ? "通过" : "未生效"}</td>
+      </tr>`).join("");
+    }
+
+    function renderActiveGatesPanel(gates) {
+      const el = document.getElementById("activeGatesList");
+      if (!gates.length) {
+        el.innerHTML = `<div style="color:var(--muted); font-size:12.5px;">暂无注册门控。</div>`;
+        return;
+      }
+      el.innerHTML = gates.map(g => `<div style="border:1px solid var(--border); border-radius:8px; padding:10px 12px; background:#f8fafc;">
+        <div style="font-weight:600; font-size:12.5px; color:#0f172a;">${escapeHtml(g.name)} <span class="pill-tag" style="margin-left:6px;">${escapeHtml(g.kind || "gate")}</span></div>
+        <div style="font-size:11px; color:var(--muted); margin-top:4px; word-break:break-all;">${escapeHtml(g.path || "")}</div>
+      </div>`).join("");
+    }
+
+    function renderDeliverablesPanel() {
+      const sel = document.getElementById("deliverableSelect");
+      const viewer = document.getElementById("deliverableViewer");
+      const dc = latestRunDetail?.deliverables_content || {};
+      viewer.textContent = (sel.value === "patch" ? dc.patch_text : dc.summary_md) || "# 暂无交付产物";
+    }
+
+    function renderEvents(events) {
+      document.getElementById("eventCountLabel").textContent = `${events.length} 条记录`;
+      document.getElementById("eventsViewer").textContent = events.length
+        ? events.slice(-80).reverse().map(e => `[${new Date((e.timestamp || 0) * 1000).toLocaleTimeString()}] ${e.type} | step=${e.step ?? "-"} ${e.node_id ? "| " + e.node_id : ""} ${e.status ? "| " + e.status : ""}`).join("\n")
+        : "# 暂无事件日志";
+    }
+
+    async function sendControl(action) {
+      if (!selectedRunId) return;
+      const instruction = action === "inject" ? (document.getElementById("injectInput")?.value || "").trim() : "";
+      if (action === "inject" && !instruction) return;
+      const res = await fetchJson("/api/control", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ run_id: selectedRunId, action, instruction })
+      });
+      const fb = document.getElementById("controlFeedback");
+      if (fb) fb.textContent = res.ok ? `已发送 ${action}` : (res.error || "操作失败");
+      if (action === "inject" && res.ok) document.getElementById("injectInput").value = "";
+      setTimeout(refreshAll, 500);
+    }
+
+    refreshAll();
+    setInterval(refreshAll, 8000);
+  </script>
+</body>
+</html>

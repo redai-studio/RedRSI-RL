@@ -1,0 +1,4 @@
+[submodule "Relax"]
+	path = Relax
+	url = https://github.com/redai-studio/Relax.git
+	branch = feat/rsi-hot-tuning

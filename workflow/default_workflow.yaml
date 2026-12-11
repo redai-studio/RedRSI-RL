@@ -1,0 +1,60 @@
+name: infra_rsi_multi_agent_dag
+version: 1
+description: Resource-constrained self-evolving multi-agent execution DAG for Infra-RSI
+evolution_policy:
+  enable_self_evolution: true
+  min_fork_width: 1
+  max_fork_width: 4
+  gang_wait_probe_threshold: 0.18
+  mvcc_partition_on_conflict: true
+  bubble_prune_threshold_s: 2.0
+  plateau_expand_fork: true
+nodes:
+  - id: plan_root
+    role: Bottleneck Profiler & Optimization Architect
+    type: plan
+    depends_on: []
+    resources: {gpus: 0, affinity: none, timeout_s: 90, mem_gb: 4, est_duration_s: 1.5}
+    scope_globs: ["kernels/*.py", "model/*.py", "train.py", "rsi_optim_config.json"]
+  - id: explore_0
+    role: Triton Kernel Fusion Explorer
+    type: explore
+    depends_on: [plan_root]
+    resources: {gpus: 0, affinity: none, timeout_s: 120, mem_gb: 4, est_duration_s: 2.5}
+    scope_globs: ["kernels/*.py", "rsi_optim_config.json"]
+  - id: explore_1
+    role: Distributed Parallelism & Overlap Explorer
+    type: explore
+    depends_on: [plan_root]
+    resources: {gpus: 0, affinity: none, timeout_s: 120, mem_gb: 4, est_duration_s: 2.5}
+    scope_globs: ["train.py", "model/*.py", "rsi_optim_config.json"]
+  - id: probe_0
+    role: 2-GPU NVLink Parity & Micro-Benchmark Probe #0
+    type: probe
+    depends_on: [explore_0]
+    resources: {gpus: 2, affinity: nvlink_pair, timeout_s: 150, mem_gb: 40, est_duration_s: 3.0}
+    scope_globs: ["kernels/*.py", "rsi_optim_config.json"]
+  - id: probe_1
+    role: 2-GPU NVLink Parity & Micro-Benchmark Probe #1
+    type: probe
+    depends_on: [explore_1]
+    resources: {gpus: 2, affinity: nvlink_pair, timeout_s: 150, mem_gb: 40, est_duration_s: 3.0}
+    scope_globs: ["train.py", "model/*.py", "rsi_optim_config.json"]
+  - id: merge_mvcc
+    role: Conflict-Graph 3-Way WorktreeMVCC Synthesizer
+    type: merge
+    depends_on: [probe_0, probe_1]
+    resources: {gpus: 0, affinity: none, timeout_s: 60, mem_gb: 4, est_duration_s: 1.0}
+    scope_globs: ["kernels/*.py", "model/*.py", "train.py", "rsi_optim_config.json"]
+  - id: verify_full
+    role: Full-Node 8-GPU Gang Acceptance & MFU Verifier
+    type: verify
+    depends_on: [merge_mvcc]
+    resources: {gpus: 8, affinity: full_node, timeout_s: 300, mem_gb: 320, est_duration_s: 5.0}
+    scope_globs: ["kernels/*.py", "model/*.py", "train.py", "rsi_optim_config.json"]
+  - id: evolve_dag
+    role: Closed-Loop Telemetry & Workflow Mutator
+    type: evolve
+    depends_on: [verify_full]
+    resources: {gpus: 0, affinity: none, timeout_s: 60, mem_gb: 2, est_duration_s: 0.8}
+    scope_globs: ["workflow/workflow.yaml"]

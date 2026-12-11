@@ -1,0 +1,28 @@
+# Byte-compiled / caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Runtime run workspaces, logs, worktrees, caches (keep .gitkeep)
+.env
+.relax-rsi.env
+.redrsi.env
+runs/*
+!runs/.gitkeep
+logs/*
+!logs/.gitkeep
+workflow/history/*
+!workflow/history/.gitkeep
+evaluation/generated_*/
+evaluation/registry.json
+.worktrees/
+.triton_cache/
+.relax_inbox/
+*.pid
+*.sock
+
+# OS files
+.DS_Store

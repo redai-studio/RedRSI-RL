@@ -1,0 +1,23 @@
+# RedRSI-RL Recipe: Phi-4-mini 0->1 Model Onboarding & RL Optimization
+# Launched via --goal (no manual gate; Agent builds fail-fast impl -> opt gate chain).
+# Launch: ./redrsi-rl up recipes/phi4_mini/redrsi.yaml
+name: phi4_mini
+repo: ./Relax
+task_type: rl
+steps: 0
+hardware:
+  gpus: "0,1,2,3,4,5,6,7"
+agent:
+  backend: codex
+  model: gpt-5.4
+goal: |
+  Integrate Phi-4-mini (LongRoPE, grouped-query attention, weight bridge between Megatron
+  and SGLang) into Relax for real GRPO RL training, verify forward/weight-refit numerical
+  parity and loss descent, then optimize end-to-end RL throughput.
+eval:
+  rule: "实现时要求模型加载、权重映射与前向对齐测试通过且真实训练 Loss 下降；优化时要求与跑通基线曲线一致并最大化 perf/tokens_per_s"
+watch:
+  - train/loss
+  - reward/mean
+  - perf/tokens_per_s
+  - perf/step_time_s

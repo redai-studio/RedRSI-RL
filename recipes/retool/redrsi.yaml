@@ -1,0 +1,25 @@
+# RedRSI-RL Recipe: ReTool Multi-Turn Tool-Sandbox RL Optimization
+# Built-in Relax already includes ReTool support; launched directly via --cmd (no custom gate).
+# Launch: ./redrsi-rl up recipes/retool/redrsi.yaml
+name: retool
+repo: ./Relax
+task_type: rl
+steps: 0
+hardware:
+  gpus: "0,1,2,3,4,5,6,7"
+agent:
+  backend: codex
+  model: gpt-5.4
+goal: |
+  Optimize ReTool multi-turn tool-sandbox RL throughput in Relax (async sandbox execution,
+  rollout scheduling, actor update overlap, and online autotune) while keeping reward and
+  loss curves aligned with baseline and zero NaNs.
+eval:
+  cmd: "${REDRSI_RETOOL_CMD:-bash examples/retool/run_retool.sh}"
+  rule: "优化时要求 reward/mean 与 train/loss 与基线曲线一致且无 NaN，最大化 perf/tokens_per_s"
+watch:
+  - reward/mean
+  - train/loss
+  - perf/tokens_per_s
+  - perf/step_time_s
+  - perf/mfu
