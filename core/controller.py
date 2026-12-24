@@ -1642,7 +1642,9 @@ class RSIController:
             if node.type == "plan":
                 act_st = self._active_stage()
                 gate_summary = [
-                    f"{g.get('name')} ({g.get('kind')})" for g in self.active_gates
+                    f"{g.get('name')} ({g.get('kind')})"
+                    + (f" at {g['path']}" if g.get("path") else "")
+                    for g in self.active_gates
                 ]
                 mem_query = f"{self.config.task_name} {self.config.eval_prompt or ''} {act_st.get('objective', '')}"
                 mem_hits = self.memory_bank.query(mem_query, step=step, agent_id=node.id, top_k=5)
